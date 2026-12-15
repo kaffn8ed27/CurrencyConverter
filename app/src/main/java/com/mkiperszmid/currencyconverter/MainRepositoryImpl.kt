@@ -39,7 +39,8 @@ class MainRepositoryImpl @Inject constructor(
             val body = response.body<CurrencyExchangeResponse>()
             val inverseBody = inverseResponse.body<CurrencyExchangeResponse>()
             // Add each new exchange to the db as they are fetched
-            currencyExchangeDao.insertExchange(listOf(body.toEntity(), inverseBody.toEntity()))
+            val now = System.currentTimeMillis()
+            currencyExchangeDao.insertExchange(listOf(body.toEntity(now), inverseBody.toEntity(now)))
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)

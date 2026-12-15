@@ -9,9 +9,10 @@ fun CurrenciesResponse.toEntity(): CurrencyEntity = CurrencyEntity(
     symbol = symbol ?: ""
 )
 
-fun CurrencyExchangeResponse.toEntity(): CurrencyExchangeEntity = CurrencyExchangeEntity(
+fun CurrencyExchangeResponse.toEntity(lastAccessed: Long): CurrencyExchangeEntity = CurrencyExchangeEntity(
     base = base,
     date = date,
     quote = quote,
-    rate = rate
+    rate = rate,
+    lastAccessed = lastAccessed
 )

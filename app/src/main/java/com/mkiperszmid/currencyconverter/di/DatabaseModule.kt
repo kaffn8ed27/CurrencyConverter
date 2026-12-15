@@ -5,6 +5,7 @@ import androidx.room.Room
 import com.mkiperszmid.currencyconverter.db.AppDatabase
 import com.mkiperszmid.currencyconverter.db.CurrencyDao
 import com.mkiperszmid.currencyconverter.db.CurrencyExchangeDao
+import com.mkiperszmid.currencyconverter.db.MIGRATION_1_2
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -18,7 +19,9 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideAppDatabase(@ApplicationContext context: Context): AppDatabase =
-        Room.databaseBuilder(context, AppDatabase::class.java, "currency-converter.db").build()
+        Room.databaseBuilder(context, AppDatabase::class.java, AppDatabase.NAME)
+            .addMigrations(MIGRATION_1_2)
+            .build()
 
     @Provides
     @Singleton
