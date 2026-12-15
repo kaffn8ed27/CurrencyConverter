@@ -18,12 +18,15 @@ interface CurrencyExchangeDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertExchange(exchanges: List<CurrencyExchangeEntity>)
 
-    /** Marks both directions of a pair as used now, so it's the last to be evicted. */
+    /**
+     * Marks both directions of a pair as used now, so it's the last to be evicted.
+     * @return the number of rows updated (0 if the pair isn't cached)
+     */
     @Query(
         "UPDATE currencyExchanges SET lastAccessed = :now " +
             "WHERE (base = :first AND quote = :second) OR (base = :second AND quote = :first)"
     )
-    suspend fun touchPair(first: String, second: String, now: Long)
+    suspend fun touchPair(first: String, second: String, now: Long): Int
 
     /**
      * Keeps only the [maxPairs] most recently used pairs. A pair is both directions
