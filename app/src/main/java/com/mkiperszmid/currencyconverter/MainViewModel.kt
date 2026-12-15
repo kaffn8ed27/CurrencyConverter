@@ -83,7 +83,7 @@ class MainViewModel @Inject constructor(
     private fun getCurrencyExchange() {
         state = state.copy(errorMessage = null)
         viewModelScope.launch {
-            repo.refreshCurrencyExchange(
+            repo.selectPair(
                 from = state.currencyToConvert,
                 to = state.currencyToQuote
             ).onFailure {

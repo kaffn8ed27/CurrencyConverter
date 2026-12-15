@@ -17,7 +17,9 @@ import javax.inject.Inject
 class MainRepositoryImpl @Inject constructor(
     private val httpClient: HttpClient,
     private val currencyDao: CurrencyDao,
-    private val currencyExchangeDao: CurrencyExchangeDao
+    private val currencyExchangeDao: CurrencyExchangeDao,
+    private val cacheConfig: CacheConfig,
+    private val timeProvider: TimeProvider
 ) : MainRepository {
 
     companion object {
@@ -29,7 +31,9 @@ class MainRepositoryImpl @Inject constructor(
     override suspend fun getCurrencyExchange(from: String, to: String): Flow<CurrencyExchangeEntity?> =
         currencyExchangeDao.getExchange(base = from, quote = to)
 
-    override suspend fun refreshCurrencyExchange(from: String, to: String): Result<Unit> {
+    override suspend fun selectPair(from: String, to: String): Result<Unit> {
+        // Count the selection as a use even if the network call below fails (e.g. offline)
+        currencyExchangeDao.touchPair(from, to, timeProvider.now())
         return try {
             // store both current exchange & inverse so that swap button also works offline
             val url = "$BASE_URL$EXCHANGE_PATH$from/$to"
@@ -39,8 +43,11 @@ class MainRepositoryImpl @Inject constructor(
             val body = response.body<CurrencyExchangeResponse>()
             val inverseBody = inverseResponse.body<CurrencyExchangeResponse>()
             // Add each new exchange to the db as they are fetched
-            val now = System.currentTimeMillis()
-            currencyExchangeDao.insertExchange(listOf(body.toEntity(now), inverseBody.toEntity(now)))
+            val now = timeProvider.now()
+            currencyExchangeDao.insertAndEvict(
+                listOf(body.toEntity(now), inverseBody.toEntity(now)),
+                cacheConfig.maxCachedPairs
+            )
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)

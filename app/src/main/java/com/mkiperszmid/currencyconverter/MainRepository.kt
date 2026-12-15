@@ -8,7 +8,11 @@ interface MainRepository {
 
     suspend fun getCurrencyExchange(from: String, to: String): Flow<CurrencyExchangeEntity?>
 
-    suspend fun refreshCurrencyExchange(from: String, to: String): Result<Unit>
+    /**
+     * Records that the user picked this pair (for LRU) and, if possible, fetches fresh rates for
+     * both directions. Fails if the rates couldn't be fetched; cached rates are still readable.
+     */
+    suspend fun selectPair(from: String, to: String): Result<Unit>
 
     suspend fun getCurrencies(): Flow<List<CurrencyEntity>>
 
