@@ -15,6 +15,10 @@ class MainViewModel @Inject constructor(
     private val repo: MainRepository,
     private val reducer: CurrenciesReducer
 ) : ViewModel() {
+    companion object {
+        private const val OFFLINE_MESSAGE = "You're offline — showing saved rates"
+    }
+
     var state by mutableStateOf(MainState())
         private set
 
@@ -31,12 +35,12 @@ class MainViewModel @Inject constructor(
         if (value.isBlank() || state.rate == null) return
         val newValue = BigDecimal(cleanedValue).multiply(state.rate).toPlainString()
         state = state.copy(
-            amountToReceive = newValue
+            amountToQuote = newValue
         )
     }
 
-    fun onAmountToReceiveChange(value: String) {
-        state = state.copy(amountToReceive = value)
+    fun onAmountToQuoteChange(value: String) {
+        state = state.copy(amountToQuote = value)
     }
 
     fun onCurrencyToConvertChange(currency: String) {
@@ -44,8 +48,8 @@ class MainViewModel @Inject constructor(
         getCurrencyExchange()
     }
 
-    fun onCurrencyToReceiveChange(currency: String) {
-        state = state.copy(currencyToReceive = currency)
+    fun onCurrencyToQuoteChange(currency: String) {
+        state = state.copy(currencyToQuote = currency)
         getCurrencyExchange()
     }
 
@@ -54,10 +58,10 @@ class MainViewModel @Inject constructor(
         val amountTemp = state.amountToConvert
 
         state = state.copy(
-            amountToConvert = state.amountToReceive,
-            currencyToConvert = state.currencyToReceive,
-            amountToReceive = amountTemp,
-            currencyToReceive = currencyTemp
+            amountToConvert = state.amountToQuote,
+            currencyToConvert = state.currencyToQuote,
+            amountToQuote = amountTemp,
+            currencyToQuote = currencyTemp
         )
         getCurrencyExchange()
     }
@@ -65,31 +69,30 @@ class MainViewModel @Inject constructor(
     private fun getCurrencies() {
         state = state.copy(errorMessage = null)
         viewModelScope.launch {
-            val response = repo.getCurrencies()
-            response.onSuccess {
+            repo.refreshCurrencies().onFailure {
+                state = state.copy(errorMessage = OFFLINE_MESSAGE)
+            }
+        }
+        viewModelScope.launch {
+            repo.getCurrencies().collect {
                 state = state.copy(currencies = reducer.reduceCurrenciesResponse(it))
             }
-                .onFailure {
-                    state = state.copy(
-                        errorMessage = it.message,
-                        currencies = emptyList()
-                    )
-                }
         }
     }
 
     private fun getCurrencyExchange() {
         state = state.copy(errorMessage = null)
         viewModelScope.launch {
-            repo.getCurrencyExchange(from = state.currencyToConvert, to = state.currencyToReceive)
-                .onSuccess {
+            repo.refreshCurrencyExchange(
+                from = state.currencyToConvert,
+                to = state.currencyToQuote
+            ).onFailure {
+                state = state.copy(errorMessage = OFFLINE_MESSAGE)
+            }
+            repo.getCurrencyExchange(from = state.currencyToConvert, to = state.currencyToQuote)
+                .collect {
                     state = state.copy(
-                        rate = it.toBigDecimal()
-                    )
-                }.onFailure {
-                    state = state.copy(
-                        errorMessage = it.message,
-                        rate = null
+                        rate = it?.rate?.toBigDecimal()
                     )
                 }
         }
