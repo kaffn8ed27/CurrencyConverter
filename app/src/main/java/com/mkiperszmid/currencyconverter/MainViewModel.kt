@@ -68,11 +68,7 @@ class MainViewModel @Inject constructor(
 
     private fun getCurrencies() {
         state = state.copy(errorMessage = null)
-        viewModelScope.launch {
-            repo.refreshCurrencies().onFailure {
-                state = state.copy(errorMessage = OFFLINE_MESSAGE)
-            }
-        }
+        // The currencies list itself is refreshed once per session by SessionSyncManager
         viewModelScope.launch {
             repo.getCurrencies().collect {
                 state = state.copy(currencies = reducer.reduceCurrenciesResponse(it))

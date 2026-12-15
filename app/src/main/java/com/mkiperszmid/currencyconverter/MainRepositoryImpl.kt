@@ -13,6 +13,7 @@ import com.mkiperszmid.currencyconverter.networkmodels.CurrencyExchangeResponse
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -30,6 +31,7 @@ class MainRepositoryImpl @Inject constructor(
 ) : MainRepository {
 
     companion object {
+        private const val TAG = "MainRepositoryImpl"
         private const val BASE_URL = "https://api.frankfurter.dev/v2/"
         private const val CURRENCIES_PATH = "currencies"
         private const val EXCHANGE_PATH = "rate/"
@@ -53,24 +55,17 @@ class MainRepositoryImpl @Inject constructor(
         // (Also checks the pair is still cached, in case it was evicted since.)
         if (isFullyCached && key in refreshedThisSession) return Result.success(Unit)
         if (!networkMonitor.isOnline.value) return Result.failure(OfflineException())
-        return try {
+        Log.d(TAG, "selectPair: fetching $key")
+        return runCatchingCancellable {
             // store both current exchange & inverse so that swap button also works offline
-            val url = "$BASE_URL$EXCHANGE_PATH$from/$to"
-            val response = httpClient.get("$BASE_URL$EXCHANGE_PATH$from/$to")
-            Log.d(this.javaClass.simpleName, "exchange URL: $url")
-            val inverseResponse = httpClient.get("$BASE_URL$EXCHANGE_PATH$to/$from")
-            val body = response.body<CurrencyExchangeResponse>()
-            val inverseBody = inverseResponse.body<CurrencyExchangeResponse>()
-            // Add each new exchange to the db as they are fetched
+            val body = fetchRate(from, to)
+            val inverseBody = fetchRate(to, from)
             val now = timeProvider.now()
             currencyExchangeDao.insertAndEvict(
                 listOf(body.toEntity(now), inverseBody.toEntity(now)),
                 cacheConfig.maxCachedPairs
             )
             refreshedThisSession += key
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Result.failure(e)
         }
     }
 
@@ -78,16 +73,54 @@ class MainRepositoryImpl @Inject constructor(
     //  with an exchange stored locally
     override suspend fun getCurrencies(): Flow<List<CurrencyEntity>> = currencyDao.getAll()
 
-    override suspend fun refreshCurrencies(): Result<Unit> {
-        return try {
-            val url = "$BASE_URL$CURRENCIES_PATH"
-            Log.d(this.javaClass.simpleName, "currencies URL: $url")
-            val response = httpClient.get("$BASE_URL$CURRENCIES_PATH")
-            val body = response.body<List<CurrenciesResponse>>()
-            currencyDao.insertAll(body.map { it.toEntity() })
-            Result.success(Unit)
+    override suspend fun refreshAll(): Result<Unit> {
+        Log.d(TAG, "refreshAll: starting")
+        if (!networkMonitor.isOnline.value) return Result.failure(OfflineException())
+
+        val currenciesResult = refreshCurrencies()
+        var lastError: Throwable? = currenciesResult.exceptionOrNull()
+        var anySucceeded = currenciesResult.isSuccess
+
+        // Update rates in place: a background refresh isn't a "use", so lastAccessed is untouched
+        // and nothing is evicted. One failed pair doesn't stop the rest.
+        val pairs = currencyExchangeDao.getAllOnce().groupBy { pairKey(it.base, it.quote) }
+        for ((key, rows) in pairs) {
+            runCatchingCancellable {
+                rows.forEach { row ->
+                    val fresh = fetchRate(row.base, row.quote)
+                    currencyExchangeDao.updateRate(row.base, row.quote, fresh.rate, fresh.date)
+                }
+                refreshedThisSession += key
+            }.onSuccess {
+                anySucceeded = true
+            }.onFailure {
+                lastError = it
+                Log.w(TAG, "Couldn't refresh $key", it)
+            }
+        }
+        Log.d(TAG, "refreshAll: ${pairs.size} pairs, anySucceeded=$anySucceeded")
+
+        return if (anySucceeded) Result.success(Unit) else Result.failure(lastError ?: OfflineException())
+    }
+
+    private suspend fun refreshCurrencies(): Result<Unit> = runCatchingCancellable {
+        val url = "$BASE_URL$CURRENCIES_PATH"
+        Log.d(TAG, "currencies URL: $url")
+        val body = httpClient.get(url).body<List<CurrenciesResponse>>()
+        currencyDao.insertAll(body.map { it.toEntity() })
+    }
+
+    private suspend fun fetchRate(base: String, quote: String): CurrencyExchangeResponse {
+        return httpClient.get("$BASE_URL$EXCHANGE_PATH$base/$quote").body()
+    }
+
+    /** Like [runCatching], but lets coroutine cancellation propagate instead of swallowing it. */
+    private inline fun <T> runCatchingCancellable(block: () -> T): Result<T> =
+        try {
+            Result.success(block())
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
-    }
 }

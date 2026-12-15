@@ -16,5 +16,9 @@ interface MainRepository {
 
     suspend fun getCurrencies(): Flow<List<CurrencyEntity>>
 
-    suspend fun refreshCurrencies(): Result<Unit>
+    /**
+     * Refreshes the currencies list and every cached pair's rates, without affecting LRU order.
+     * Succeeds if anything was refreshed; fails only if nothing could be.
+     */
+    suspend fun refreshAll(): Result<Unit>
 }

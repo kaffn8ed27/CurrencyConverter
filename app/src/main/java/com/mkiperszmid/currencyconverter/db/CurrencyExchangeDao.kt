@@ -15,6 +15,13 @@ interface CurrencyExchangeDao {
     @Query("SELECT * FROM currencyExchanges WHERE base == :base AND quote == :quote LIMIT 1")
     fun getExchange(base: String, quote: String): Flow<CurrencyExchangeEntity?>
 
+    @Query("SELECT * FROM currencyExchanges")
+    suspend fun getAllOnce(): List<CurrencyExchangeEntity>
+
+    /** Updates a cached rate without changing [CurrencyExchangeEntity.lastAccessed]. */
+    @Query("UPDATE currencyExchanges SET rate = :rate, date = :date WHERE base = :base AND quote = :quote")
+    suspend fun updateRate(base: String, quote: String, rate: Double, date: String): Int
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertExchange(exchanges: List<CurrencyExchangeEntity>)
 
