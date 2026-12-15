@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import javax.inject.Singleton
 
+@Suppress("UNUSED") // only for Hilt DI
 @Module
 @InstallIn(SingletonComponent::class)
 object AppModule {
