@@ -15,9 +15,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -55,11 +55,11 @@ class MainActivity : ComponentActivity() {
                             Text(text = "swap")
                         }
                         CurrencyItem(
-                            value = state.amountToReceive,
-                            currency = state.currencyToReceive,
+                            value = state.amountToQuote,
+                            currency = state.currencyToQuote,
                             currencies = state.currencies,
-                            onValueChange = viewModel::onAmountToReceiveChange,
-                            onCurrencyChange = viewModel::onCurrencyToReceiveChange,
+                            onValueChange = viewModel::onAmountToQuoteChange,
+                            onCurrencyChange = viewModel::onCurrencyToQuoteChange,
                             modifier = Modifier.fillMaxWidth()
                         )
                         state.errorMessage?.let {
@@ -94,7 +94,7 @@ fun CurrencyItem(
                 onValueChange = {},
                 readOnly = true,
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                modifier = Modifier.menuAnchor(type = MenuAnchorType.PrimaryNotEditable)
+                modifier = Modifier.menuAnchor(type = ExposedDropdownMenuAnchorType.PrimaryNotEditable)
             )
             ExposedDropdownMenu(
                 expanded = expanded,

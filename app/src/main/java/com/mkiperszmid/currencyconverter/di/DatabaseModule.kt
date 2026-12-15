@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import com.mkiperszmid.currencyconverter.db.AppDatabase
 import com.mkiperszmid.currencyconverter.db.CurrencyDao
+import com.mkiperszmid.currencyconverter.db.CurrencyExchangeDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -22,4 +23,8 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideCurrencyDao(db: AppDatabase): CurrencyDao = db.currencyDao()
+
+    @Provides
+    @Singleton
+    fun provideCurrencyExchangeDao(db: AppDatabase): CurrencyExchangeDao = db.currencyExchangeDao()
 }
